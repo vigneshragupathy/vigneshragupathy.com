@@ -43,6 +43,7 @@ import { THEMES, THEME_IDS } from '../themes';
   .tp-list button[aria-pressed="true"]:hover { background: var(--accent); }
   .tp-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.2); flex: none; }
   [data-theme-dot="paper"] { background: linear-gradient(135deg, #fff 50%, #6366f1 50%); }
+  [data-theme-dot="notebook"] { background: linear-gradient(135deg, #fbfbfd 50%, #5b3fe0 50%); }
   [data-theme-dot="terminal"] { background: linear-gradient(135deg, #0b0f0c 50%, #3fb950 50%); }
   [data-theme-dot="editorial"] { background: linear-gradient(135deg, #faf6ef 50%, #9a3412 50%); }
   [data-theme-dot="brutal"] { background: linear-gradient(135deg, #ffe600 50%, #000 50%); }
@@ -61,8 +62,8 @@ import { THEMES, THEME_IDS } from '../themes';
   const THEME_LIST = [...menu.querySelectorAll<HTMLButtonElement>('.tp-list button')].map((b) => b.dataset.val!);
 
   function apply() {
-    let theme = get('theme', 'editorial');
-    if (!THEME_LIST.includes(theme)) theme = 'editorial';
+    let theme = get('theme', 'notebook');
+    if (!THEME_LIST.includes(theme)) theme = 'notebook';
     const mode = get('mode', 'light');
     const locked = DARK_ONLY.has(theme);
     root.dataset.theme = theme;
