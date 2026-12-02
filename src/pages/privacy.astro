@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Privacy" description="Privacy policy for this site and for the personal tools published under vigneshragupathy.com.">
+  <h1>Privacy</h1>
+
+  <h2>This site</h2>
+  <p>
+    This is a static personal blog. It uses Google Analytics to count visits and Disqus for comments
+    when you open them. Neither is used to identify you here, and nothing you do on this site is sold or shared.
+  </p>
+
+  <h2>Personal Google OAuth apps</h2>
+  <p>
+    The Google Cloud OAuth apps registered under this domain (for example the ones used by rclone and
+    gmail-mcp) are personal tools used only by the owner of this site, to reach their own Google account.
+    They are not offered to anyone else.
+  </p>
+  <ul>
+    <li>Each requests only the access its tool needs (gmail-mcp asks for read-only <code>gmail.readonly</code>) and uses it only on the owner's own machine.</li>
+    <li>Data read from Google stays on that machine. It is not sent to any server run by this site, and it is not sold, shared or used for advertising.</li>
+    <li>OAuth tokens are kept in an encrypted local secrets store and can be revoked at any time from
+      <a href="https://myaccount.google.com/connections">Google Account → Third-party connections</a>.</li>
+  </ul>
+  <p>
+    The use of information received from Google APIs follows the
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    including its Limited Use requirements.
+  </p>
+
+  <h2>Contact</h2>
+  <p>Questions: open an issue on <a href="https://github.com/vigneshragupathy">GitHub</a>.</p>
+</Base>
