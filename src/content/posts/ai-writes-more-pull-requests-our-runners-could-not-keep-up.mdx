@@ -1,0 +1,188 @@
+---
+title: 'AI Writes More Pull Requests. Our Runners Could Not Keep Up.'
+description: AI is sending us far more pull requests, and our self-hosted GitHub Actions runners could not keep up. Why short jobs waited minutes for a runner, how runner scale sets fixed it, and what it cost.
+date: '2026-12-02T00:00:00'
+tags:
+- kubernetes
+- engineering
+- AI
+cover: /images/2026/runner_scale_sets_cover.webp
+coverAlt: AI writes more pull requests, our runners could not keep up
+coverHidden: true
+image: /images/2026/runner_scale_sets_thumb.webp
+draft: false
+toc: true
+---
+import Callout from '../../components/Callout.astro';
+import Tweet from '../../components/Tweet.astro';
+import PullQuote from '../../components/PullQuote.astro';
+import CompareBars from '../../components/CompareBars.tsx';
+import RunnerRace from '../../components/RunnerRace.tsx';
+import RunnerScaleSetFlow from '../../components/diagrams/RunnerScaleSetFlow.astro';
+
+<Callout title="TL;DR">
+AI and LLMs have increased the number of pull requests and the amount of code we commit. Every pull request has to be verified with many checks. Most of our checks are quick, and each one runs on its own short-lived runner. So a lot of pods have to start and stop, and that start-up was where the time went. We moved from the legacy runners to runner scale sets, and built a runner image for our workflows, with the packages they need already inside, so the workflow files have fewer steps. Checks now start in seconds, on the same hardware.
+</Callout>
+
+## More pull requests than ever
+
+AI writes a lot of code now, and that code arrives as pull requests. GitHub's own report says that [agents started more than 40% of all pull requests](https://visualstudiomagazine.com/articles/2026/10/29/github-octoverse-agents-started-more-than-40-percent-of-september-pull-requests.aspx) on the platform in September 2026, up from 17% six months earlier. GitHub is reworking its platform to carry many times the load it was built for. Anthropic went further and [built its own source control system](https://www.anthropic.com/engineering/redesigning-source-control), after going from about 2,500 merged changes a day to more than 30,000 in four months.
+
+We are nowhere near those numbers. But we feel the same push. More pull requests come in every month, and each one has to be checked before it can merge: the ticket is valid, the config is correct, the tests pass, nothing protected was touched. All of that runs in GitHub Actions, on runners we host ourselves on Kubernetes.
+
+The industry has a name for this now: <mark>verification engineering</mark>. Writing code got cheap, so proving that the code is right became the hard part. Anthropic has described [how its Claude Code team checks its work](https://thenewstack.io/anthropic-claude-code-verification/), where most of the code is written by AI and people review the evidence: test results, not just the diff. Surveys say the same thing from the other side. In [Qodo's 2026 report](https://www.qodo.ai/blog/state-of-ai-code-quality-report-2026/), developers and engineering leaders both named reviewing and validating AI-written code as their biggest delivery bottleneck.
+
+<Tweet user="addyosmani" id="2122590683055993308" name="Addy Osmani" date="17 November 2026" />
+
+<PullQuote
+  quote="We are now all verification engineers."
+  name="Tobi Lütke"
+  role="CEO of Shopify"
+  where="on stage at Vercel Ship"
+  href="https://kryptokrates.substack.com/p/we-are-all-verification-engineers" />
+
+For us, verification runs in GitHub Actions. The more code AI writes, the more these checks matter. And our runners were not good enough for the new load.
+
+For about three months, developers in our largest repository opened a pull request and then watched the checks sit in "Queued". On bad days 400 to 500 workflow runs were waiting. People re-ran the checks, which made the queue longer.
+
+## Short jobs, slow runners
+
+At busy times every runner we were allowed was up, but only about a third of them were running a job. The rest were still starting.
+
+Our checks are tiny. A typical one runs for a few seconds. But a new runner needed more than a minute before it could take a job.
+
+<p><mark>We paid more than a minute of start-up, thousands of times a day, for jobs that ran for a few seconds.</mark></p>
+
+Here is one old runner and one new runner, doing the same small check on the same clock:
+
+<RunnerRace
+  client:visible
+  title="One old runner against one new runner"
+  sub="same 8-second check, same clock"
+  slowStart={75}
+  fastStart={9}
+  job={8}
+  slowLabel="Old runner"
+  fastLabel="New runner" />
+
+The start times are typical values from our logs. The picture changes with the length of the job. If your jobs are ten-minute builds, a slow start does not matter. If they are ten-second checks, it is almost everything.
+
+## The runner options
+
+GitHub gives you [a few ways to run a job](https://docs.github.com/en/actions/concepts/runners). They fit different needs.
+
+| Option | Who runs it | Good for |
+| --- | --- | --- |
+| GitHub-hosted runners | GitHub | Most projects. Nothing to manage, you pay per minute |
+| Larger runners | GitHub | Heavy builds that need more CPU, memory or a GPU. Paid plans only |
+| Self-hosted runners | You | Jobs that must reach your private network, on machines you already have |
+| Runner scale sets | You, on Kubernetes | Self-hosted runners that scale up and down by themselves, one fresh pod per job |
+
+Our checks need to reach internal systems, so we host our own. A larger runner would not have helped either. Our jobs were not short of power, they were waiting for a runner to start. So we moved to runner scale sets.
+
+## The fix: faster to start
+
+Two things: how runners are created, and what is inside them.
+
+### Runner scale sets
+
+Our old setup was the community Actions Runner Controller. It asked the GitHub API every minute how many jobs were waiting, and each new pod had to register itself with GitHub before it could work.
+
+Runner scale sets are GitHub's newer design, and they work the other way round. GitHub tells us when a job is ready.
+
+<RunnerScaleSetFlow label="A scale set: GitHub tells the listener about a job, the controller creates one pod for it" />
+
+A small listener pod keeps one open connection to GitHub. When a job arrives, the controller creates a pod, the pod runs that one job, and then it is deleted. No polling, and no registration step.
+
+The old and the new system can run side by side in the same cluster. So we could move one workflow at a time, and each move was one line:
+
+```diff lang="yaml"
+ jobs:
+   validate:
+-    runs-on: [self-hosted, dev]
++    runs-on: my-app-ss-dev
+```
+
+We also keep a few runners in a warm pool for the busy repository, so a job that arrives can start immediately. Each one is replaced as soon as it is taken.
+
+### A runner image built for our workflows
+
+The other half of the gain came from the image the runners start from. We built it around what our workflows actually do.
+
+- **Tools already inside.** Python, `uv`, the cloud CLIs and the actions our workflows use are in the image. Jobs no longer download them, so we removed those setup steps from the workflow files.
+- **No Docker daemon.** Our checks do not build containers, so the runner does not wait for one to start.
+- **No `sudo`.** A job cannot install system packages. It is safer, and it forces us to put what jobs need into the image.
+
+<CompareBars
+  client:visible
+  title="Where the time went, per job"
+  sub="seconds, lower is better"
+  beforeLabel="Old runner"
+  afterLabel="New runner"
+  hint="Hover or tap a row for the reason."
+  source="From runner pod logs and job logs over one week. A range is drawn solid to its low end and lighter to its high end."
+  views={[{ name: 'steps', rows: [
+    { label: 'Runner ready', note: 'pod created to listening', before: [43, 118], after: [8, 9], detail: 'No Docker daemon to wait for, and no registration call.' },
+    { label: 'Install uv', note: 'setup step in the job', before: [38, 40], after: [1, 2], detail: 'uv and the Python it needs are already in the image.' },
+    { label: 'Install Python', note: 'setup-python step', before: [23, 51], after: 0.5, afterText: 'under 1 s', detail: 'The Python versions the workflows ask for are in the image.' },
+    { label: 'Fetch actions', note: 'before the first step', before: [1, 9], after: 0.5, afterText: 'under 1 s', detail: 'The actions the workflows use most are stored in the image.' },
+    { label: 'Runner self-update', note: 'only when it hit an idle runner', before: 180, beforeText: 'up to 3 min', after: 0, afterText: 'none', detail: 'The image has the current runner version, so there is nothing to update.' },
+  ] }]} />
+
+## The result: from minutes to seconds
+
+We moved the workflows in small batches, with both kinds of runner working side by side until everything was across.
+
+The chart follows one check, before, during and after the migration.
+
+<CompareBars
+  client:visible
+  title="How long a job waited for a runner"
+  sub="same workflow, same morning hours"
+  beforeLabel="Old runner"
+  afterLabel="New runner"
+  hint="Hover or tap a row for what was going on. Switch the measure on the right."
+  source="GitHub Actions job data, time from queued to started, a sample of up to 80 jobs for each row."
+  views={[
+    { name: 'Typical', rows: [
+      { label: 'Quiet day', note: 'before', before: 84, detail: 'Even on a quiet day, a typical job waited a minute and a half before it started.' },
+      { label: 'Normal day', note: 'before', before: 244, detail: 'An ordinary day on the old runners. Half the jobs waited more than 4 minutes.' },
+      { label: 'Worst day', note: 'before', before: 1083, detail: 'The old runners were at their limit from morning to noon. The typical job waited 18 minutes.' },
+      { label: 'During migration', note: 'both in use', before: 598, after: 10, detail: 'Same morning, same check. Pull requests still on the old runners waited 10 minutes, those on the new runners 10 seconds.' },
+      { label: 'After migration', note: 'everything moved', after: 5, detail: 'Everything on the new runners. A typical job waits 5 seconds.' },
+    ] },
+    { name: '9 in 10', rows: [
+      { label: 'Quiet day', note: 'before', before: 236, detail: 'Nine jobs in ten had a runner within 4 minutes.' },
+      { label: 'Normal day', note: 'before', before: 554, detail: 'Nine jobs in ten had a runner within about 9 minutes.' },
+      { label: 'Worst day', note: 'before', before: 1697, detail: 'One job in ten waited more than 28 minutes.' },
+      { label: 'During migration', note: 'both in use', before: 1444, after: 95, detail: 'The bad moment for the new runners: a burst hit their limit, and one job in ten waited over a minute and a half. We raised the limit the same day.' },
+      { label: 'After migration', note: 'everything moved', after: 9, detail: 'With the higher limit and a warm pool, nine jobs in ten start within 9 seconds.' },
+    ] },
+    { name: 'Longest', rows: [
+      { label: 'Quiet day', note: 'before', before: 262, detail: 'The unluckiest job waited over 4 minutes.' },
+      { label: 'Normal day', note: 'before', before: 609, detail: 'The unluckiest job of the morning waited 10 minutes.' },
+      { label: 'Worst day', note: 'before', before: 2747, detail: '46 minutes in the queue for a check that runs for under a minute.' },
+      { label: 'During migration', note: 'both in use', before: 1444, after: 157, detail: 'The longest wait on the new runners so far, 157 seconds, during the burst at the limit.' },
+      { label: 'After migration', note: 'everything moved', after: 58, detail: 'Longest wait with everything moved: 58 seconds.' },
+    ] },
+  ]} />
+
+The bars for the new runner are hard to see. Next to an 18-minute wait, 5 seconds is a thin line.
+
+In the first full day after the migration about 4,900 jobs ran. Half of them had a runner within 2 seconds, and nine in ten within 5. At the busiest moment less than a third of the allowed runners were in use.
+
+One caution. That day was quieter than our worst days before, so the new limit has not been tested yet.
+
+## The cost: almost nothing extra
+
+We use the same cluster and the same size of machine as before. I do not have a before-and-after bill, but the pod count tells the story: the old setup kept 60 pods alive in every busy period, most of them only starting, and the same work now peaks at 28.
+
+<p><mark>The speed did not come from more hardware. It came from no longer spending hardware on starting Docker and downloading Python.</mark></p>
+
+## Every tool has to keep up
+
+AI is changing the speed of development. Code is written faster, pull requests arrive faster, and every tool between a commit and production now has to move at that speed. Source control, code review, testing, runners. Ours were built for a slower pace, and it showed.
+
+Runners were the first place we felt it. They will not be the last.
+
+If you have found a better way to handle this, I would like to hear it. Leave a comment below.

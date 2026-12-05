@@ -1,0 +1,12 @@
+---
+/** Embed one post from X. Without JavaScript it stays a plain link to the post. */
+interface Props { user: string; id: string; name: string; date: string }
+const { user, id, name, date } = Astro.props;
+const url = `https://x.com/${user}/status/${id}`;
+---
+<div class="tweet">
+  <blockquote class="twitter-tweet" data-dnt="true">
+    <a href={url}>Post by {name} (@{user}) on X, {date}</a>
+  </blockquote>
+  <script is:inline async src="https://platform.x.com/widgets.js" charset="utf-8"></script>
+</div>

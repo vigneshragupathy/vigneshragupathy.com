@@ -1,0 +1,12 @@
+---
+/** A short quote set large, with who said it and where. */
+interface Props { quote: string; name: string; role?: string; where?: string; href?: string }
+const { quote, name, role, where, href } = Astro.props;
+---
+<figure class="pullquote">
+  <p class="pq-text">{quote}</p>
+  <figcaption>
+    <strong>{name}</strong>{role && <span>, {role}</span>}
+    {where && <span class="pq-where">{href ? <a href={href}>{where}</a> : where}</span>}
+  </figcaption>
+</figure>

@@ -321,3 +321,60 @@ a.books-item:hover .books-item-go { opacity: 1; }
 /* ---------- inline highlight: <mark>…</mark> in posts ---------- */
 mark, .prose mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; padding: 0.05em 0.3em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 html[data-mode="dark"] mark, html[data-mode="dark"] .prose mark { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+
+/* ---------- before/after bars (CompareBars) ---------- */
+.chart { --bar-before: color-mix(in srgb, var(--fg) 45%, var(--card-bg)); --bar-after: var(--accent); }
+.cb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cb-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }
+.cb-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.cb-swatch.before, .cb-bar.before .cb-solid { background: var(--bar-before); }
+.cb-swatch.after, .cb-bar.after .cb-solid { background: var(--bar-after); }
+.cb-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--code-bg); }
+.cb-tabs button { font: inherit; font-size: 0.82rem; font-weight: 600; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; }
+.cb-tabs button:hover { color: var(--fg); }
+.cb-tabs button.on { background: var(--accent); color: var(--accent-fg); }
+.cb-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; outline: none; }
+.cb-row.on, .cb-row:focus-visible { background: var(--code-bg); }
+.cb-label { display: flex; flex-direction: column; line-height: 1.25; }
+.cb-label strong { font-size: 0.9rem; }
+.cb-label span { font-size: 0.76rem; color: var(--muted); }
+.cb-bars { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cb-line { display: flex; align-items: center; gap: 8px; height: 18px; }
+.cb-bar { display: block; flex: none; height: 14px; min-width: 3px; border-radius: 0 4px 4px 0; overflow: hidden; transition: width 0.35s ease; }
+.cb-bar.before { background: color-mix(in srgb, var(--bar-before) 40%, transparent); }
+.cb-bar.after { background: color-mix(in srgb, var(--bar-after) 40%, transparent); }
+.cb-solid { display: block; height: 100%; }
+.cb-val { font-size: 0.8rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prose .cb-detail, .prose .cb-source, .prose .pl-out { margin: 0; }
+.cb-detail { min-height: 2.9em; margin-top: 10px !important; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 0.85rem; color: var(--fg); }
+.cb-source { font-size: 0.76rem; color: var(--muted); padding-bottom: 6px; }
+.pl-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
+.pl-head span { color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.pl-out { font-size: 0.85rem; color: var(--muted); }
+.pl-out b { color: var(--fg); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .cb-row { grid-template-columns: 1fr; gap: 4px; }
+  .cb-label { flex-direction: row; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .cb-bar { transition: none; } }
+
+/* ---------- two runners on one clock (RunnerRace) ---------- */
+.rr-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rr-clock { font-size: 1.5rem; font-weight: 900; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.rr-lane { margin: 14px 0 10px; }
+.rr-track { position: relative; height: 22px; margin: 6px 0; border-radius: 4px; background: var(--code-bg); overflow: hidden; }
+.rr-seg { position: absolute; top: 0; bottom: 0; }
+.rr-seg.start { background: var(--bar-before); }
+.rr-seg.work { background: var(--bar-after); box-shadow: inset -2px 0 0 var(--card-bg); }
+.rr-count { display: inline-block; min-width: 0.8em; font-size: 1.15rem; }
+
+/* ---------- embedded X post (Tweet) ---------- */
+.tweet { display: flex; justify-content: center; margin: 24px 0; }
+.tweet .twitter-tweet { margin: 0 !important; }
+
+/* ---------- large quote with attribution (PullQuote) ---------- */
+.prose .pullquote, .pullquote { margin: 36px 0; padding: 4px 0 4px 20px; border-left: 4px solid var(--accent); }
+.prose .pq-text, .pq-text { margin: 0 0 10px; font-size: clamp(1.5rem, 4.6vw, 2.05rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: var(--fg); }
+.pullquote figcaption { text-align: left; font-size: 0.92rem; color: var(--muted); }
+.pullquote figcaption strong { color: var(--fg); }
+.pq-where { display: block; margin-top: 2px; font-size: 0.85rem; }
